@@ -211,7 +211,7 @@ class SearaCentralMediaBridge {
 
     if (error) throw error;
 
-    await this.publishOperation(data.id, "culto_atualizado");
+    await this.publishOperation(data.id, culto.id ? "culto_atualizado" : "culto_criado");
     return data;
   }
 
