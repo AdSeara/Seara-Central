@@ -1,6 +1,6 @@
 import { $, $$ } from './core/utils.js';
 import { getRoute, titleFor } from './core/router.js';
-import { loadDB, saveDB, exportDB, importDB, resetDB, uid } from './core/store.js';
+import { loadDB, saveDB, exportDB, importDB, resetDB, uid, initRemote } from './core/store.js';
 import { listarCultos, buscarCulto, criarCulto, atualizarCulto, removerCulto, iniciarCulto, advanceCulto, backCulto, addOportunidade, updateOportunidade, cancelOportunidade } from './services/cultosService.js';
 import { listarModelos, criarModelo, atualizarModelo, removerModelo } from './services/modelosService.js';
 import { listarMusicas, criarMusica, removerMusica } from './services/musicasService.js';
@@ -84,6 +84,11 @@ function openOperation(id){const c=buscarCulto(id);if(!c)return;const ops=c.opor
 function openInsertModal(id){const body=`<form id="insertForm" class="form-grid">${selectField('Tipo','tipo',OP_TYPES.map(x=>({value:x,label:x})),OP_TYPES[0])}${field('Título / identificação','titulo')}${field('Número da Harpa (se aplicável)','numero','','number','min="1"')}<p class="helper full-width">A oportunidade será inserida imediatamente após a oportunidade atual.</p></form>`;modal('Inserir oportunidade',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveInsert">Adicionar à sequência</button>`);$('#saveInsert').onclick=()=>{const d=Object.fromEntries(new FormData($('#insertForm')));if(d.tipo==='Harpa Cristã'&&d.numero&&!buscarHino(d.numero)){showToast('Esse hino não está cadastrado na Harpa.');return;}addOportunidade(id,{tipo:d.tipo,titulo:d.titulo||d.tipo,numero:d.numero||''},true);closeModal();openOperation(id);};}
 function downloadText(name,text,type){const blob=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
 
-window.addEventListener('hashchange',render);render();
+window.addEventListener('hashchange',render);
+initRemote().then((result)=>{
+  const footer = document.querySelector('.sidebar-footer small');
+  if (footer) footer.textContent = result.source === 'remote' ? 'Supabase conectado' : (result.source === 'local' ? 'Modo local' : 'Supabase inicializado');
+  render();
+}).catch(()=>render());
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;installButton.hidden=false;});installButton.onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;};
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

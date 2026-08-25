@@ -49,3 +49,17 @@ Pode ser publicado como site estático/GitHub Pages.
 10. Abrir Histórico.
 
 Nenhum culto, música, pessoa ou hino fictício é criado automaticamente.
+
+
+## Supabase — V5
+
+O MVP funcional agora está conectado ao projeto Supabase informado pelo responsável.
+A chave utilizada no frontend é a **publishable key**, própria para aplicações públicas; não foi utilizada nenhuma secret/service-role key.
+
+Antes de publicar, execute no SQL Editor do Supabase:
+
+`supabase/migrations/001_initial_schema.sql`
+
+`supabase/migrations/002_app_state.sql`
+
+A migração `002_app_state.sql` cria uma ponte temporária de persistência do estado completo do MVP. A modelagem normalizada de cultos, oportunidades, músicas, Harpa e histórico já está preparada em `001_initial_schema.sql` e será ativada/refinada na próxima etapa.
