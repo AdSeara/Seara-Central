@@ -1,76 +1,110 @@
-# SEARA CENTRAL — V4 Núcleo Funcional
+# Integração Seara Central → Mídia Seara
 
-Aplicação PWA em HTML + CSS + JavaScript modular.
+## O que este pacote implementa
 
-## O que esta versão já faz
+1. Catálogo oficial das identidades visuais dos cultos.
+2. Associação automática da logo ao tipo de culto.
+3. Tabelas Supabase para cultos, mídias e eventos.
+4. Realtime do Supabase para avisar o app Mídia.
+5. Permissão estrutural para Central e Mídia trabalharem sobre o mesmo culto.
+6. Mídias vinculadas ao culto, sem obrigar a alterar a liturgia oficial.
 
-- Modo claro como padrão de fábrica.
-- Modo escuro preservando o mesmo design.
-- Criação de cultos.
-- Edição de cultos.
-- Criação e reutilização de modelos de liturgia.
-- Cópia do modelo para o culto sem alterar o original.
-- Inclusão, edição e remoção de oportunidades no planejamento.
-- Início do culto.
-- Modo Culto com AGORA / PRÓXIMO / DEPOIS.
-- Avançar e voltar durante a operação.
-- Inserção de oportunidade imprevista durante o culto.
-- Validação de hino da Harpa quando o catálogo local já possuir o número.
-- Encerramento do culto.
-- Histórico operacional do culto encerrado.
-- Biblioteca musical sem dados fictícios.
-- Catálogo da Harpa sem dados fictícios.
-- Cadastro inicial dos grupos/equipes definidos no projeto.
-- Exportação/importação dos dados locais.
-- PWA instalável.
-- Migração SQL inicial preparada para Supabase.
+## Arquivos
+
+- `seara-central-media-bridge.js` — camada de integração do Central.
+- `supabase/2026-08-25_seara_central_media.sql` — migração SQL.
+- `assets/logos-cultos/` — 8 logos oficiais enviadas pelo usuário.
+
+## Instalação
+
+### 1. Supabase
+
+Abra o SQL Editor do projeto e execute:
+
+`supabase/2026-08-25_seara_central_media.sql`
+
+O SQL cria:
+
+- `seara_culto_tipos`
+- `seara_cultos`
+- `seara_culto_midias`
+- `seara_culto_eventos`
+
+E habilita Realtime.
+
+### 2. Central
+
+Carregue o Supabase JS antes do bridge:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="./js/seara-central-media-bridge.js"></script>
+```
+
+Ou copie o arquivo para o local equivalente do projeto.
+
+Depois da inicialização:
+
+```js
+const bridge = await SearaCentralMediaBridge.init();
+
+const identidade = bridge.getCultoIdentity("JADS");
+console.log(identidade.logo);
+```
+
+Ao salvar um culto:
+
+```js
+await bridge.saveCulto({
+  id: culto.id,
+  titulo: culto.titulo,
+  tipo: culto.tipo,
+  data_inicio: culto.data_inicio,
+  liturgia: culto.liturgia,
+  observacoes: culto.observacoes
+});
+```
+
+Para adicionar mídia:
+
+```js
+await bridge.addMedia(cultoId, {
+  titulo: "Abertura",
+  tipo_midia: "imagem",
+  url: "/assets/midias/abertura.png",
+  ordem: 1,
+  observacao: "Exibir antes do início do culto."
+});
+```
+
+## Mídia
+
+O aplicativo Mídia deve usar o mesmo Supabase e escutar:
+
+`seara_culto_eventos`
+
+com destino:
+
+`seara-midia`
+
+Isso permitirá que o Modo Culto receba:
+
+- novo culto;
+- alteração da liturgia;
+- nova mídia;
+- remoção/desativação de mídia;
+- alterações futuras sem destruir a programação oficial.
 
 ## Importante
 
-O backend Supabase ainda não é conectado nesta versão. O núcleo funcional usa localStorage para permitir teste real do fluxo antes da conexão com o banco.
+A política SQL desta fase está aberta para `anon` e `authenticated` porque estamos estruturando e testando o ecossistema com um workspace único.
 
-A próxima integração deverá substituir a camada local pelos services Supabase sem mudar as regras de negócio ou os componentes visuais.
+Antes de colocar em produção, vamos substituir por:
 
-## Publicação
+- autenticação;
+- perfis;
+- RLS por função;
+- permissões Central/Mídia/Sonoplastia/Banda;
+- auditoria de alterações.
 
-Pode ser publicado como site estático/GitHub Pages.
-
-## Teste principal
-
-1. Criar um modelo.
-2. Criar um culto e escolher o modelo.
-3. Editar a programação.
-4. Salvar.
-5. Iniciar.
-6. Abrir Modo Culto.
-7. Inserir uma oportunidade imprevista.
-8. Avançar e voltar.
-9. Encerrar.
-10. Abrir Histórico.
-
-Nenhum culto, música, pessoa ou hino fictício é criado automaticamente.
-
-
-## Supabase — V5
-
-O MVP funcional agora está conectado ao projeto Supabase informado pelo responsável.
-A chave utilizada no frontend é a **publishable key**, própria para aplicações públicas; não foi utilizada nenhuma secret/service-role key.
-
-Antes de publicar, execute no SQL Editor do Supabase:
-
-`supabase/migrations/001_initial_schema.sql`
-
-`supabase/migrations/002_app_state.sql`
-
-A migração `002_app_state.sql` cria uma ponte temporária de persistência do estado completo do MVP. A modelagem normalizada de cultos, oportunidades, músicas, Harpa e histórico já está preparada em `001_initial_schema.sql` e será ativada/refinada na próxima etapa.
-
-
-## V6 — ajustes funcionais
-
-- Correção do fluxo de salvamento do culto com confirmação local e tentativa explícita de sincronização com Supabase.
-- Novos tipos de oportunidade solicitados pela AD Seara.
-- Cada oportunidade pode indicar grupo/ministério, setor responsável, descrição e música solicitada.
-- Prazo padrão de 72 horas antes do culto para envio de música/programação.
-- Programação específica de grupos por culto.
-- Cadastro de novos grupos/equipes pelo Central.
-- Migration 003 preparada para a futura integração dos aplicativos independentes dos grupos.
+Não coloque uma `service_role key` no navegador. O arquivo usa somente a chave publicável fornecida para o projeto.
