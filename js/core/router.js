@@ -1,17 +1,4 @@
-const validRoutes = new Set([
-  "central",
-  "cultos",
-  "modelos",
-  "musica",
-  "historico",
-]);
-
-export function getCurrentRoute() {
-  const route = window.location.hash.replace("#", "").trim();
-  return validRoutes.has(route) ? route : "central";
-}
-
-export function navigate(route) {
-  if (!validRoutes.has(route)) return;
-  window.location.hash = route;
-}
+const titles = { central: 'Central de Operações', cultos: 'Cultos', modelos: 'Modelos de Liturgia', musica: 'Biblioteca Musical', harpa: 'Harpa Cristã', grupos: 'Ministérios e Grupos', historico: 'Histórico', configuracoes: 'Configurações' };
+export function getRoute() { return location.hash.replace('#','') || 'central'; }
+export function titleFor(route) { return titles[route] || titles.central; }
+export function navigate(route) { location.hash = route; }

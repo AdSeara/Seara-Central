@@ -1,48 +1,107 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#111111">
-  <meta name="background-color" content="#111111">
-  <meta name="description" content="SEARA CENTRAL — plataforma operacional da Assembleia de Deus Seara.">
-
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
+  <meta name="description" content="SEARA CENTRAL — organização, preparação e operação dos cultos da Assembleia de Deus Seara." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>SEARA CENTRAL</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
 </head>
-
 <body>
-  <div id="app" class="app-shell">
-    <header class="app-header">
-      <a class="brand" href="#central" aria-label="SEARA CENTRAL">
-        <div class="brand-mark" aria-hidden="true">
-          <span class="brand-flame"></span>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-block">
+        <div class="brand-mark"><img src="assets/branding/logo-seara-oficial.jpg" alt="Assembleia de Deus Seara" /></div>
+        <div class="brand-copy">
+          <strong>SEARA</strong>
+          <span>CENTRAL</span>
         </div>
-        <div class="brand-text">
-          <strong>SEARA CENTRAL</strong>
-          <span>Assembleia de Deus Seara</span>
-        </div>
-      </a>
-
-      <div class="header-status" aria-label="Status do sistema">
-        <span class="status-indicator" aria-hidden="true"></span>
-        <span>Operacional</span>
       </div>
-    </header>
 
-    <main id="main-content" class="main-content" tabindex="-1"></main>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-item active" href="#central" data-route="central"><span class="nav-icon">⌂</span><span>Central de Operações</span></a>
+        <a class="nav-item" href="#cultos" data-route="cultos"><span class="nav-icon">◷</span><span>Cultos</span></a>
+        <a class="nav-item" href="#modelos" data-route="modelos"><span class="nav-icon">☷</span><span>Modelos de Liturgia</span></a>
+        <a class="nav-item" href="#musica" data-route="musica"><span class="nav-icon">♫</span><span>Biblioteca Musical</span></a>
+        <a class="nav-item" href="#harpa" data-route="harpa"><span class="nav-icon">♬</span><span>Harpa Cristã</span></a>
+        <a class="nav-item" href="#grupos" data-route="grupos"><span class="nav-icon">◎</span><span>Ministérios e Grupos</span></a>
+        <a class="nav-item" href="#historico" data-route="historico"><span class="nav-icon">◫</span><span>Histórico</span></a>
+        <a class="nav-item" href="#configuracoes" data-route="configuracoes"><span class="nav-icon">⚙</span><span>Configurações</span></a>
+      </nav>
 
-    <nav class="main-navigation" aria-label="Navegação principal">
-      <a href="#central" data-route="central">Central</a>
-      <a href="#cultos" data-route="cultos">Cultos</a>
-      <a href="#modelos" data-route="modelos">Modelos</a>
-      <a href="#musica" data-route="musica">Música</a>
-      <a href="#historico" data-route="historico">Histórico</a>
-    </nav>
+      <div class="sidebar-footer">
+        <div class="status-dot"></div>
+        <div><strong>SEARA CENTRAL</strong><small>Operação local</small></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" aria-label="Abrir menu">☰</button>
+        <div class="breadcrumb"><span>Assembleia de Deus Seara</span><b>/</b><strong id="pageTitle">Central de Operações</strong></div>
+        <div class="topbar-actions">
+          <button class="icon-button" id="themeButton" aria-label="Ativar modo escuro" title="Modo escuro">☾</button>
+          <button class="icon-button" id="installButton" hidden aria-label="Instalar aplicativo">⇩</button>
+          <div class="institution-badge"><span class="gold-dot"></span><span>UMA IGREJA COM PROPÓSITO</span></div>
+        </div>
+      </header>
+
+      <section class="page" id="app">
+        <div class="hero-card">
+          <div class="hero-glow"></div>
+          <div class="hero-content">
+            <span class="eyebrow">CENTRAL DE OPERAÇÕES</span>
+            <h1>SEARA <em>CENTRAL</em></h1>
+            <p>Organização, preparação e operação dos cultos da Assembleia de Deus Seara.</p>
+            <div class="hero-actions">
+              <button class="primary-button" id="newCultoButton"><span>＋</span> Criar culto</button>
+              <button class="secondary-button" data-route-button="modelos">Ver modelos</button>
+            </div>
+          </div>
+          <div class="hero-brand">
+            <img src="assets/branding/logo-seara-oficial.jpg" alt="Assembleia de Deus Seara — Uma Igreja com Propósito" />
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <div><span class="eyebrow">ACOMPANHAMENTO</span><h2>Próximos cultos</h2></div>
+          <span class="muted-label">Dados reais aparecerão aqui</span>
+        </div>
+
+        <div class="empty-card">
+          <div class="empty-icon">◷</div>
+          <div class="empty-copy">
+            <h3>Nenhum culto cadastrado</h3>
+            <p>Quando os primeiros cultos forem cadastrados, eles aparecerão aqui com data, tipo, programação e situação operacional.</p>
+          </div>
+          <button class="secondary-button" id="emptyCreateButton">Cadastrar primeiro culto</button>
+        </div>
+
+        <div class="module-grid">
+          <button class="module-card" data-route-button="cultos"><span class="module-icon gold">◷</span><span><strong>Cultos</strong><small>Planejar e acompanhar</small></span><b>›</b></button>
+          <button class="module-card" data-route-button="modelos"><span class="module-icon burgundy">☷</span><span><strong>Liturgias</strong><small>Modelos e sequências</small></span><b>›</b></button>
+          <button class="module-card" data-route-button="musica"><span class="module-icon blue">♫</span><span><strong>Música</strong><small>Biblioteca e repertório</small></span><b>›</b></button>
+          <button class="module-card" data-route-button="historico"><span class="module-icon dark">◫</span><span><strong>Histórico</strong><small>O que realmente aconteceu</small></span><b>›</b></button>
+        </div>
+
+        <div class="principle-card">
+          <div class="principle-mark">✦</div>
+          <div><span class="eyebrow">PRINCÍPIO DO SISTEMA</span><h3>O sistema se adapta à igreja.</h3><p>A programação de cada culto pode ser criada, alterada e operada conforme a realidade da AD Seara.</p></div>
+        </div>
+      </section>
+    </main>
   </div>
-
-  <script type="module" src="./js/app.js"></script>
+  <div class="mobile-overlay" id="overlay"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

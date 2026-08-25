@@ -1,6 +1,2 @@
-export function bindGlobalEvents({ onRouteChange, onOnlineChange }) {
-  window.addEventListener("hashchange", onRouteChange);
-
-  window.addEventListener("online", () => onOnlineChange(true));
-  window.addEventListener("offline", () => onOnlineChange(false));
-}
+export const events = { routeChanged: 'seara:route-changed' };
+export function emit(name, detail) { window.dispatchEvent(new CustomEvent(name, { detail })); }

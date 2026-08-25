@@ -1,26 +1,15 @@
 {
   "name": "SEARA CENTRAL",
   "short_name": "SEARA CENTRAL",
-  "description": "Plataforma operacional da Assembleia de Deus Seara.",
-  "lang": "pt-BR",
-  "start_url": "./index.html#central",
+  "description": "Organização, preparação e operação dos cultos da Assembleia de Deus Seara.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
-  "background_color": "#0d0d0d",
-  "theme_color": "#111111",
+  "background_color": "#f4f1ec",
+  "theme_color": "#101113",
+  "lang": "pt-BR",
   "icons": [
-    {
-      "src": "./assets/icons/icon-192.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./assets/icons/icon-512.svg",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "assets/icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "assets/icons/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }

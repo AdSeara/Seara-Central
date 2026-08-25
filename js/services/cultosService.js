@@ -1,10 +1,2 @@
-import { isSupabaseConfigured } from "../config/supabase.js";
-
-export async function listarCultos() {
-  if (!isSupabaseConfigured()) {
-    return [];
-  }
-
-  // A consulta ao Supabase será implementada após a estrutura do banco ser aprovada.
-  return [];
-}
+export async function listarCultos() { return []; }
+export async function criarCulto() { throw new Error('Supabase ainda não configurado para o MVP.'); }
