@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <meta name="background-color" content="#111111">
+  <meta name="description" content="SEARA CENTRAL — plataforma operacional da Assembleia de Deus Seara.">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
+
+  <title>SEARA CENTRAL</title>
+</head>
+
+<body>
+  <div id="app" class="app-shell">
+    <header class="app-header">
+      <a class="brand" href="#central" aria-label="SEARA CENTRAL">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-flame"></span>
+        </div>
+        <div class="brand-text">
+          <strong>SEARA CENTRAL</strong>
+          <span>Assembleia de Deus Seara</span>
+        </div>
+      </a>
+
+      <div class="header-status" aria-label="Status do sistema">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span>Operacional</span>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content" tabindex="-1"></main>
+
+    <nav class="main-navigation" aria-label="Navegação principal">
+      <a href="#central" data-route="central">Central</a>
+      <a href="#cultos" data-route="cultos">Cultos</a>
+      <a href="#modelos" data-route="modelos">Modelos</a>
+      <a href="#musica" data-route="musica">Música</a>
+      <a href="#historico" data-route="historico">Histórico</a>
+    </nav>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
