@@ -7,9 +7,12 @@ import { listarMusicas, criarMusica, removerMusica } from './services/musicasSer
 import { listarHarpa, cadastrarHino, buscarHino } from './services/harpaService.js';
 import { listarGrupos, criarGrupo } from './services/gruposService.js';
 import { listarHistorico, registrarEncerramento } from './services/historicoService.js';
+import { SearaCentralMediaBridge, getCultoIdentity } from './seara-central-media-bridge.js';
 
 const app=$('#app'), sidebar=$('#sidebar'), overlay=$('#overlay'), pageTitle=$('#pageTitle'), toast=$('#toast'), modalRoot=$('#modalRoot'), installButton=$('#installButton'), themeButton=$('#themeButton'), themeColorMeta=$('#themeColorMeta');
 let deferredInstallPrompt=null, toastTimer=null;
+let mediaBridge=null;
+let mediaBridgeError=null;
 
 const OP_TYPES=[
   'Oração inicial','Harpa Cristã','Leitura oficial','Grupo de Louvor','Banda AD Seara','UMADESE','JADS','Seara Kids','Círculo de Oração','Apresentação de visitantes','Avisos','Pregação','Convite','Oração final','Santa Ceia','Testemunho','Participação especial',
@@ -110,6 +113,68 @@ function collectOpportunities(list,cultoData,cExisting){
   }).filter(o=>o.titulo||o.tipo);
 }
 function groupProgrammingEditor(item={},cultoDate){return `<div class="group-programming-row" data-group-programming data-id="${esc(item.id||uid('gp'))}"><div class="group-programming-grid"><label class="field"><span>Grupo / ministério</span><select name="gp-group"><option value="">Selecione</option>${groupOptions(item.grupoId)}</select></label><label class="field"><span>Status do envio</span><select name="gp-status"><option value="aberto" ${item.status==='aberto'?'selected':''}>Aberto</option><option value="recebido" ${item.status==='recebido'?'selected':''}>Recebido</option><option value="pendente" ${item.status==='pendente'||!item.status?'selected':''}>Pendente</option><option value="encerrado" ${item.status==='encerrado'?'selected':''}>Encerrado</option></select></label><div class="deadline-box"><strong>Prazo automático</strong><span>${fmtDeadline(cultoDate)}</span><small>72 horas antes do culto</small></div></div>${textareaField('Programação enviada / observações','gp-programacao',item.programacao||'','placeholder="A programação específica do grupo será recebida aqui."')}<div class="helper">Quando o aplicativo independente do grupo estiver integrado, este espaço será o destino da programação enviada por ele.</div></div>`;}
+async function initMediaBridge(){
+  try{
+    mediaBridge=await SearaCentralMediaBridge.init();
+    mediaBridgeError=null;
+    const footer=document.querySelector('.sidebar-footer small');
+    if(footer)footer.textContent='Supabase + Mídia conectados';
+    return mediaBridge;
+  }catch(error){
+    mediaBridge=null;
+    mediaBridgeError=error;
+    console.warn('SEARA CENTRAL → MÍDIA: integração indisponível.',error);
+    return null;
+  }
+}
+
+function cultoToMediaPayload(culto){
+  const identidade=getCultoIdentity(culto.tipo);
+  return {
+    id: culto.mediaCultoId || null,
+    titulo:culto.titulo,
+    tipo:identidade.slug,
+    data_inicio:culto.dataInicio,
+    status:({planejamento:'rascunho',preparacao:'programado',pronto:'programado',em_andamento:'em_andamento',encerrado:'encerrado',cancelado:'cancelado'}[culto.status]||'programado'),
+    liturgia:Array.isArray(culto.oportunidades)?culto.oportunidades.map((o,i)=>({
+      id:o.id||null,
+      ordem:i+1,
+      titulo:o.titulo||o.tipo||'Oportunidade',
+      tipo:o.tipo||'',
+      grupoId:o.grupoId||null,
+      setorResponsavel:o.setorResponsavel||'',
+      descricao:o.descricao||'',
+      numero:o.numero||'',
+      musicaSolicitada:o.musicaSolicitada||'',
+      status:o.status||'aguardando'
+    })):[],
+    observacoes:JSON.stringify({
+      local:culto.local||'',
+      modeloId:culto.modeloId||null,
+      programacoesGrupos:culto.programacoesGrupos||[],
+      prazoEnvioPadrao:culto.prazoEnvioPadrao||null,
+      app_state_id:culto.id
+    })
+  };
+}
+
+async function publishCultoToMedia(culto){
+  const bridge=mediaBridge||await initMediaBridge();
+  if(!bridge)throw mediaBridgeError||new Error('Integração com o Supabase/Mídia não está disponível.');
+  const source=cultoToMediaPayload(culto);
+  const identity=getCultoIdentity(culto.tipo);
+  return bridge.saveCulto({
+    id:source.id || undefined,
+    titulo:source.titulo||identity.nome,
+    tipo:identity.slug,
+    data_inicio:source.data_inicio,
+    status:source.status,
+    liturgia:source.liturgia,
+    observacoes:source.observacoes,
+    versao:culto.mediaVersao||0
+  });
+}
+
 function openCultoModal(id){
   const c=id?buscarCulto(id):null, models=listarModelos(), ops=c?.oportunidades||[], cultDate=c?.dataInicio||new Date(Date.now()+24*60*60*1000).toISOString(), groupPrograms=c?.programacoesGrupos||[];
   const body=`<form id="cultoForm" class="form-grid">${field('Nome do culto','titulo',c?.titulo||'')}${selectField('Tipo de culto','tipo',CULT_TYPES.map(x=>({value:x,label:x})),c?.tipo||CULT_TYPES[0])}${field('Data e horário','dataInicio',c?.dataInicio?new Date(c.dataInicio).toISOString().slice(0,16):'', 'datetime-local')}${field('Local (opcional)','local',c?.local||'')}${selectField('Modelo de liturgia','modeloId',[{value:'',label:'Sem modelo — criar manualmente'},...models.map(m=>({value:m.id,label:m.nome}))],c?.modeloId||'')}
@@ -132,11 +197,37 @@ function openCultoModal(id){
       const payload={titulo:data.get('titulo').trim(),tipo:data.get('tipo'),dataInicio:iso,local:data.get('local'),modeloId:data.get('modeloId')||null,oportunidades,programacoesGrupos,prazoEnvioPadrao:new Date(new Date(iso).getTime()-72*60*60*1000).toISOString()};
       const saved=id?atualizarCulto(id,payload):criarCulto(payload);
       if(!saved)throw new Error('O culto não pôde ser persistido no armazenamento local.');
+
+      // Primeiro confirma a gravação no Central. A integração com o Mídia é uma segunda etapa,
+      // para que uma indisponibilidade momentânea do barramento não apague o cadastro do culto.
       const remote=await syncNow();
+      let mediaSaved=null;
+      let mediaError=null;
+      try{
+        mediaSaved=await publishCultoToMedia(saved);
+        if(mediaSaved){
+          atualizarCulto(saved.id,{mediaCultoId:mediaSaved.id,mediaVersao:mediaSaved.versao||1,mediaSyncAt:new Date().toISOString(),mediaSyncError:null});
+          await syncNow();
+        }
+      }catch(error){
+        mediaError=error;
+        console.error('SEARA CENTRAL → MÍDIA',error);
+        atualizarCulto(saved.id,{mediaSyncError:error.message||String(error),mediaSyncAt:new Date().toISOString()});
+        await syncNow();
+      }
+
       closeModal();render();
-      if(remote.ok)showToast(id?'Culto atualizado e sincronizado.':'Culto salvo e sincronizado com o Supabase.');
-      else showToast(`Culto salvo localmente. Supabase: ${remote.error?.message||'não foi possível sincronizar'}`);
-    }catch(error){console.error(error);showToast(`Não foi possível salvar o culto: ${error.message||'erro inesperado'}`);}
+      if(mediaSaved && remote.ok){
+        showToast(id?'Culto atualizado e enviado ao Mídia Seara.':'Culto salvo e enviado ao Mídia Seara.');
+      }else if(remote.ok){
+        showToast(`Culto ${id?'atualizado':'salvo'} no Supabase. Mídia: ${mediaError?.message||'integração pendente'}`);
+      }else{
+        showToast(`Culto ${id?'atualizado':'salvo'} no dispositivo. Supabase: ${remote.error?.message||'sincronização indisponível'}`);
+      }
+    }catch(error){
+      console.error('[SEARA CENTRAL] Falha ao salvar culto',error);
+      showToast(`Não foi possível salvar: ${error.message||'erro inesperado'}`);
+    }
   };
 }
 function openModeloModal(id){const m=id?listarModelos().find(x=>x.id===id):null;const body=`<form id="modeloForm" class="form-grid"><div class="full-width">${field('Nome do modelo','nome',m?.nome||'')}</div><div class="full-width"><div class="subhead"><h3>Estrutura base</h3><button type="button" class="text-button" id="addModelOp">＋ Adicionar</button></div><div id="modelOps">${(m?.oportunidades||[]).map((o,i)=>opEditor(o,i).replace(/<select name="op-group">[\s\S]*?<\/select>/,'').replace(/<select name="op-sector">[\s\S]*?<\/select>/,'')).join('')}</div></div></form>`;modal(id?'Editar modelo':'Novo modelo',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveModel">Salvar modelo</button>`);const list=$('#modelOps');wireOpList(list);$('#addModelOp').onclick=()=>list.insertAdjacentHTML('beforeend',opEditor({},list.children.length));$('#saveModel').onclick=()=>{const name=$('#modeloForm').nome.value.trim();const oportunidades=[...list.querySelectorAll('[data-op-row]')].map(row=>({id:uid('op'),titulo:row.querySelector('[name="op-title"]').value.trim(),tipo:row.querySelector('[name="op-type"]').value||row.querySelector('[name="op-title"]').value.trim()})).filter(o=>o.titulo||o.tipo);if(!name){showToast('Informe o nome do modelo.');return;}if(id)atualizarModelo(id,{nome:name,oportunidades});else criarModelo({nome:name,oportunidades});closeModal();render();showToast('Modelo salvo.');};}
@@ -149,6 +240,6 @@ function openInsertModal(id){const body=`<form id="insertForm" class="form-grid"
 function downloadText(name,text,type){const blob=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
 
 window.addEventListener('hashchange',render);
-initRemote().then(result=>{const footer=document.querySelector('.sidebar-footer small');if(footer)footer.textContent=result.source==='remote'?'Supabase conectado':result.source==='local'?'Modo local':'Supabase inicializado';if(result.error)showToast(`Supabase: ${result.error.message||'verifique as migrations/RLS'}`);render();}).catch(()=>render());
+initRemote().then(async result=>{const footer=document.querySelector('.sidebar-footer small');if(footer)footer.textContent=result.source==='remote'?'Supabase conectado':result.source==='local'?'Modo local':'Supabase inicializado';if(result.error)showToast(`Supabase: ${result.error.message||'verifique as migrations/RLS'}`);await initMediaBridge();render();}).catch(error=>{console.error(error);render();});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;installButton.hidden=false;});installButton.onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;};
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
