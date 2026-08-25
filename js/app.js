@@ -7,7 +7,7 @@ import { listarMusicas, criarMusica, removerMusica } from './services/musicasSer
 import { listarHarpa, cadastrarHino, buscarHino } from './services/harpaService.js';
 import { listarGrupos, criarGrupo } from './services/gruposService.js';
 import { listarHistorico, registrarEncerramento } from './services/historicoService.js';
-import { SearaCentralMediaBridge, getCultoIdentity } from './seara-central-media-bridge.js';
+import { SearaCentralMediaService, getCultoIdentity } from './services/centralMediaService.js';
 import { supabase } from './config/supabase.js';
 import { MESSAGE_CHANNELS, listarMensagens, enviarMensagem, marcarMensagemLida, assinarMensagens, uploadAnexo, apagarMensagem } from './services/mensagensService.js';
 import { buscarOperacaoCulto, listarMidiasCulto, uploadMidiaCulto, salvarMidiaCulto, removerMidiaCulto, assinarOperacaoCultos } from './services/operacaoMediaService.js';
@@ -176,7 +176,7 @@ function collectOpportunities(list,cultoData,cExisting){
 function groupProgrammingEditor(item={},cultoDate){return `<div class="group-programming-row" data-group-programming data-id="${esc(item.id||uid('gp'))}"><div class="group-programming-grid"><label class="field"><span>Grupo / ministério</span><select name="gp-group"><option value="">Selecione</option>${groupOptions(item.grupoId)}</select></label><label class="field"><span>Status do envio</span><select name="gp-status"><option value="aberto" ${item.status==='aberto'?'selected':''}>Aberto</option><option value="recebido" ${item.status==='recebido'?'selected':''}>Recebido</option><option value="pendente" ${item.status==='pendente'||!item.status?'selected':''}>Pendente</option><option value="encerrado" ${item.status==='encerrado'?'selected':''}>Encerrado</option></select></label><div class="deadline-box"><strong>Prazo automático</strong><span>${fmtDeadline(cultoDate)}</span><small>72 horas antes do culto</small></div></div>${textareaField('Programação enviada / observações','gp-programacao',item.programacao||'','placeholder="A programação específica do grupo será recebida aqui."')}<div class="helper">Quando o aplicativo independente do grupo estiver integrado, este espaço será o destino da programação enviada por ele.</div></div>`;}
 async function initMediaBridge(){
   try{
-    mediaBridge=await SearaCentralMediaBridge.init(supabase);
+    mediaBridge=await SearaCentralMediaService.init(supabase);
     mediaBridgeError=null;
     const footer=document.querySelector('.sidebar-footer small');
     if(footer)footer.textContent='Supabase + Mídia conectados';
