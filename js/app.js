@@ -99,7 +99,6 @@ function applyMediaOperationToCentral(row){
 }
 
 function messageDay(v){return v?new Date(v).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
-function messageChannelName(appId){return MESSAGE_CHANNELS.find(x=>x.appId===appId)?.nome||appId;}
 function messageBubble(m){
   const mine=m.origem_app==='seara-central';
   const reply=m.reply_to_id?centralMessages.find(x=>x.id===m.reply_to_id):null;

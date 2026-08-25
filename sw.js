@@ -1,4 +1,4 @@
-const CACHE = 'seara-central-v10-20260825';
+const CACHE = 'seara-central-v10.1-20260825';
 const CORE = [
   './','./index.html','./manifest.json',
   './css/variables.css','./css/base.css','./css/layout.css','./css/components.css','./css/responsive.css','./css/functional.css',
