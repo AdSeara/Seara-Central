@@ -1,20 +1,9 @@
-# Supabase — SEARA CENTRAL
+# Supabase — SEARA Core
 
-Esta pasta receberá as migrations SQL do banco.
+Esta entrega de frontend não cria nem altera a estrutura operacional do Supabase.
 
-## Regra
+A tabela `seara_culto_operacao` e as RPCs `seara_ensure_culto_operacao()` e `seara_set_culto_operacao()` são consideradas já implantadas no projeto existente.
 
-Nenhuma tabela será apagada ou recriada destrutivamente sem autorização.
+Antes do primeiro teste operacional, pode-se executar o arquivo `verification/VERIFY_OPERATION_CONTRACT.sql`. Ele é somente leitura e confirma as colunas da tabela e a assinatura real das RPCs.
 
-O primeiro passo de banco será definir e revisar o modelo de dados antes de executar qualquer migration.
-
-## Segurança
-
-Nunca colocar neste repositório:
-
-- service_role key;
-- senha;
-- segredo;
-- chave privada.
-
-A chave pública/anon ou publishable key, quando utilizada no frontend, não substitui as regras de segurança do banco.
+Não executar novamente migrations antigas que adicionam `current_index`, `operacao_atual` ou `operacao_estado` em `seara_cultos` como mecanismo operacional.

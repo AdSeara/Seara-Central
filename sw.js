@@ -1,9 +1,9 @@
-const CACHE = 'seara-central-v10.1-20260825';
+const CACHE = 'seara-central-v10.2-core-20260825';
 const CORE = [
   './','./index.html','./manifest.json',
   './css/variables.css','./css/base.css','./css/layout.css','./css/components.css','./css/responsive.css','./css/functional.css',
   './js/app.js','./js/core/state.js','./js/core/router.js','./js/core/events.js','./js/core/utils.js','./js/core/store.js',
-  './js/services/cultosService.js','./js/services/modelosService.js','./js/services/musicasService.js','./js/services/harpaService.js','./js/services/gruposService.js','./js/services/historicoService.js','./js/services/mensagensService.js','./js/services/operacaoMediaService.js','./js/services/centralMediaService.js','./js/config/supabase.js',
+  './js/services/cultosService.js','./js/services/modelosService.js','./js/services/musicasService.js','./js/services/harpaService.js','./js/services/gruposService.js','./js/services/historicoService.js','./js/services/mensagensService.js','./js/seara-central-media-bridge.js','./js/config/supabase.js',
   './assets/branding/logo-seara-oficial.jpg','./assets/icons/favicon.svg','./assets/icons/icon-192.svg','./assets/icons/icon-512.svg',
   './assets/logos-cultos/culto-adoracao.png','./assets/logos-cultos/culto-circulo-oracao.png','./assets/logos-cultos/culto-ensino-biblico.png','./assets/logos-cultos/culto-jads.png','./assets/logos-cultos/culto-pai.png','./assets/logos-cultos/culto-santa-ceia.png','./assets/logos-cultos/culto-seara-kids.png','./assets/logos-cultos/culto-umadese.png'
 ];

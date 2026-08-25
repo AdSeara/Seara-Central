@@ -7,10 +7,9 @@ import { listarMusicas, criarMusica, removerMusica } from './services/musicasSer
 import { listarHarpa, cadastrarHino, buscarHino } from './services/harpaService.js';
 import { listarGrupos, criarGrupo } from './services/gruposService.js';
 import { listarHistorico, registrarEncerramento } from './services/historicoService.js';
-import { SearaCentralMediaService, getCultoIdentity } from './services/centralMediaService.js';
+import { SearaCentralMediaBridge, getCultoIdentity, buscarOperacaoCulto, listarMidiasCulto, uploadMidiaCulto, salvarMidiaCulto, assinarOperacaoCultos } from './seara-central-media-bridge.js';
 import { supabase } from './config/supabase.js';
 import { MESSAGE_CHANNELS, listarMensagens, enviarMensagem, marcarMensagemLida, assinarMensagens, uploadAnexo, apagarMensagem } from './services/mensagensService.js';
-import { buscarOperacaoCulto, listarMidiasCulto, uploadMidiaCulto, salvarMidiaCulto, removerMidiaCulto, assinarOperacaoCultos } from './services/operacaoMediaService.js';
 
 const app=$('#app'), sidebar=$('#sidebar'), overlay=$('#overlay'), pageTitle=$('#pageTitle'), toast=$('#toast'), modalRoot=$('#modalRoot'), installButton=$('#installButton'), themeButton=$('#themeButton'), themeColorMeta=$('#themeColorMeta');
 let deferredInstallPrompt=null, toastTimer=null;
@@ -85,18 +84,25 @@ function historico(){const items=listarHistorico();return `<div class="page-head
 
 function messageChannelName(appId){return MESSAGE_CHANNELS.find(x=>x.appId===appId)?.nome||appId;}
 function messageTime(v){return v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
-function applyMediaOperationToCentral(row){
-  if(!row||row.__midia)return;
-  if(row.origem_app!=='seara-midia')return;
-  const local=listarCultos().find(c=>c.mediaCultoId===row.id);
+function applyMediaOperationToCentral(message){
+  const operation=message?.operation || message?.row || message;
+  if(!operation?.culto_id)return;
+  const local=listarCultos().find(c=>c.mediaCultoId===operation.culto_id);
   if(!local)return;
-  const remoteOps=Array.isArray(row.liturgia)?row.liturgia.map((o,i)=>{const existing=(local.oportunidades||[]).find(x=>x.id===o.id)||{};return {...existing,id:o.id||existing.id||uid('op'),ordem:i+1,titulo:o.titulo||o.tipo||existing.titulo||'Oportunidade',tipo:o.tipo||existing.tipo||'Outra atividade',grupoId:o.grupoId||o.grupo||existing.grupoId||'',setorResponsavel:o.setorResponsavel||existing.setorResponsavel||'',descricao:o.descricao||existing.descricao||'',musicaSolicitada:o.musicaSolicitada||existing.musicaSolicitada||'',status:o.status||existing.status||'aguardando',inseridaDuranteCulto:Boolean(o.inseridaDuranteCulto||existing.inseridaDuranteCulto)};}):null;
-  const statusMap={rascunho:'planejamento',programado:'preparacao',em_andamento:'em_andamento',encerrado:'encerrado',cancelado:'cancelada'};
-  const patch={status:statusMap[row.status]||local.status,currentIndex:Number.isInteger(row.current_index)?row.current_index:local.currentIndex||0,mediaVersao:row.versao||local.mediaVersao,mediaSyncAt:row.operacao_atualizada_em||new Date().toISOString(),mediaSyncError:null};
-  if(remoteOps)patch.oportunidades=remoteOps;
-  atualizarCulto(local.id,patch);
-  sharedOperation=row;sharedMedia=row.midias||sharedMedia;
+  const index=(local.oportunidades||[]).findIndex(o=>o.id===operation.oportunidade_atual_id);
+  const statusMap={aguardando:'preparacao',em_andamento:'em_andamento',pausado:'em_andamento',encerrado:'encerrado',cancelado:'cancelada'};
+  atualizarCulto(local.id,{
+    status:statusMap[operation.status] || local.status,
+    mediaOperationStatus:operation.status,
+    mediaCurrentOpportunityId:operation.oportunidade_atual_id || null,
+    currentIndex:index >= 0 ? index : local.currentIndex || 0,
+    mediaOperationVersion:Number(operation.versao || 0),
+    mediaSyncAt:operation.atualizado_em || new Date().toISOString(),
+    mediaSyncError:null
+  });
+  sharedOperation={...(sharedOperation||{}),...operation,id:operation.culto_id};
 }
+
 
 function messageDay(v){return v?new Date(v).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}):'';}
 function messageBubble(m){
@@ -175,7 +181,7 @@ function collectOpportunities(list,cultoData,cExisting){
 function groupProgrammingEditor(item={},cultoDate){return `<div class="group-programming-row" data-group-programming data-id="${esc(item.id||uid('gp'))}"><div class="group-programming-grid"><label class="field"><span>Grupo / ministério</span><select name="gp-group"><option value="">Selecione</option>${groupOptions(item.grupoId)}</select></label><label class="field"><span>Status do envio</span><select name="gp-status"><option value="aberto" ${item.status==='aberto'?'selected':''}>Aberto</option><option value="recebido" ${item.status==='recebido'?'selected':''}>Recebido</option><option value="pendente" ${item.status==='pendente'||!item.status?'selected':''}>Pendente</option><option value="encerrado" ${item.status==='encerrado'?'selected':''}>Encerrado</option></select></label><div class="deadline-box"><strong>Prazo automático</strong><span>${fmtDeadline(cultoDate)}</span><small>72 horas antes do culto</small></div></div>${textareaField('Programação enviada / observações','gp-programacao',item.programacao||'','placeholder="A programação específica do grupo será recebida aqui."')}<div class="helper">Quando o aplicativo independente do grupo estiver integrado, este espaço será o destino da programação enviada por ele.</div></div>`;}
 async function initMediaBridge(){
   try{
-    mediaBridge=await SearaCentralMediaService.init(supabase);
+    mediaBridge=await SearaCentralMediaBridge.init(supabase);
     mediaBridgeError=null;
     const footer=document.querySelector('.sidebar-footer small');
     if(footer)footer.textContent='Supabase + Mídia conectados';
@@ -302,11 +308,12 @@ async function openOperation(id){
   if(bridgeId){try{remote=await buscarOperacaoCulto(bridgeId);midias=(remote?.midias||[]).filter(m=>m.ativo);}catch(e){console.warn(e);}}
   sharedOperation=remote||sharedOperation;sharedMedia=midias;
   const ops=c.oportunidades||[];
-  const remoteIndex=Number.isInteger(remote?.current_index)?remote.current_index:Number(remote?.operacao_estado?.currentIndex??0);
-  const current=ops[remoteIndex]||ops[Number(c.currentIndex)||0];
+  const operation=remote?.operacao || null;
+  const remoteIndex=operation?.oportunidade_atual_id ? Math.max(0,ops.findIndex(o=>o.id===operation.oportunidade_atual_id)) : -1;
+  const current=remoteIndex>=0 ? ops[remoteIndex] : null;
   const next=ops.slice((remoteIndex||0)+1).filter(o=>o.status!=='cancelada').slice(0,4);
-  const body=`<div class="operation-head"><div><span class="eyebrow">ACOMPANHAMENTO · MÍDIA SEARA</span><h1>${esc(c.titulo)}</h1><p>${fmtDate(c.dataInicio)} · ${esc(c.tipo)}</p></div>${statusBadge(remote?.status||c.status)}</div>
-  <div class="sync-banner"><span class="sync-dot"></span><div><strong>Modo Culto controlado pela Mídia</strong><small>${remote?.operacao_atual?`Agora: ${esc(remote.operacao_atual)}`:'Aguardando a operação iniciar no aplicativo Mídia.'}</small></div><span class="sync-time">${remote?.operacao_atualizada_em?messageTime(remote.operacao_atualizada_em):'—'}</span></div>
+  const body=`<div class="operation-head"><div><span class="eyebrow">ACOMPANHAMENTO · MÍDIA SEARA</span><h1>${esc(c.titulo)}</h1><p>${fmtDate(c.dataInicio)} · ${esc(c.tipo)}</p></div>${statusBadge(operation?.status==='em_andamento'?'em_andamento':operation?.status==='encerrado'?'encerrado':c.status)}</div>
+  <div class="sync-banner"><span class="sync-dot"></span><div><strong>Modo Culto controlado pela Mídia</strong><small>${current?`Agora: ${esc(current.titulo||current.tipo)}`:'Aguardando a operação iniciar no aplicativo Mídia.'}</small></div><span class="sync-time">${operation?.atualizado_em?messageTime(operation.atualizado_em):'—'}</span></div>
   <div class="now-grid"><section class="now-card primary-now"><span>AGORA NA MÍDIA</span><h2>${current?esc(current.titulo||current.tipo):'—'}</h2><p>${current?esc(current.tipo):'A operação ainda não foi iniciada.'}</p></section><section class="now-card"><span>PRÓXIMO</span><h3>${next[0]?esc(next[0].titulo||next[0].tipo):'—'}</h3></section><section class="now-card"><span>DEPOIS</span><ol>${next.slice(1,4).map(o=>`<li>${esc(o.titulo||o.tipo)}</li>`).join('')||'<li>—</li>'}</ol></section></div>
   <div class="operation-actions"><button class="secondary-button" id="opClose">← Voltar</button><button class="secondary-button" id="opRefresh">↻ Atualizar estado</button><button class="secondary-button" id="opAddMedia">＋ Enviar mídia para o culto</button></div>
   <div class="shared-media-panel"><div class="subhead"><h3>Mídias compartilhadas do culto</h3><span>${midias.length} recurso(s)</span></div>${midias.length?`<div class="shared-media-grid">${midias.map(m=>`<article class="shared-media-card"><span class="tag">${esc(m.tipo_midia)}</span><strong>${esc(m.titulo)}</strong><small>${esc(m.observacao||'Disponível para a operação visual.')}</small><a href="${esc(m.url)}" target="_blank" rel="noopener">Abrir mídia ↗</a></article>`).join('')}</div>`:'<div class="empty-card functional-empty"><div class="empty-copy"><h3>Nenhuma mídia compartilhada</h3><p>O Pastor pode enviar uma imagem, vídeo, áudio ou apresentação e a Mídia verá o recurso dentro do mesmo culto.</p></div></div>'}</div>
@@ -326,9 +333,18 @@ function downloadText(name,text,type){const blob=new Blob([text],{type});const a
 
 window.addEventListener('hashchange',render);
 centralMessagesUnsub=assinarMensagens(async()=>{await loadCentralMessages();});
-operacaoUnsub=assinarOperacaoCultos(async row=>{
-  if(row.__midia){ if(sharedOperation?.id===row.culto_id){ sharedMedia=await listarMidiasCulto(row.culto_id).catch(()=>sharedMedia); if(getRoute()==='comunicacao')renderCommunicationChat(); } return; }
-  if(row.origem_app==='seara-midia'){ applyMediaOperationToCentral(row); if(getRoute()==='comunicacao')renderCommunicationChat(); }
+operacaoUnsub=assinarOperacaoCultos(async message=>{
+  if(message.kind==='operation' && message.operation){
+    applyMediaOperationToCentral(message.operation);
+    if(getRoute()==='comunicacao')renderCommunicationChat();
+    return;
+  }
+  if(message.kind==='media' && message.media?.culto_id){
+    if(sharedOperation?.id===message.media.culto_id){
+      sharedMedia=await listarMidiasCulto(message.media.culto_id).catch(()=>sharedMedia);
+      if(getRoute()==='comunicacao')renderCommunicationChat();
+    }
+  }
 });
 initRemote().then(async result=>{const footer=document.querySelector('.sidebar-footer small');if(footer)footer.textContent=result.source==='remote'?'Supabase conectado':result.source==='local'?'Modo local':'Supabase inicializado';if(result.error)showToast(`Supabase: ${result.error.message||'verifique as migrations/RLS'}`);await initMediaBridge();
   const localCult=listarCultos().find(c=>c.mediaCultoId);

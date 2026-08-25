@@ -1,76 +1,99 @@
-# SEARA CENTRAL — V4 Núcleo Funcional
+# SEARA CENTRAL — Core Integration 10.2
 
-Aplicação PWA em HTML + CSS + JavaScript modular.
+## Escopo
 
-## O que esta versão já faz
+Esta versão corrige a integração operacional real entre SEARA CENTRAL e MÍDIA SEARA.
 
-- Modo claro como padrão de fábrica.
-- Modo escuro preservando o mesmo design.
-- Criação de cultos.
-- Edição de cultos.
-- Criação e reutilização de modelos de liturgia.
-- Cópia do modelo para o culto sem alterar o original.
-- Inclusão, edição e remoção de oportunidades no planejamento.
-- Início do culto.
-- Modo Culto com AGORA / PRÓXIMO / DEPOIS.
-- Avançar e voltar durante a operação.
-- Inserção de oportunidade imprevista durante o culto.
-- Validação de hino da Harpa quando o catálogo local já possuir o número.
-- Encerramento do culto.
-- Histórico operacional do culto encerrado.
-- Biblioteca musical sem dados fictícios.
-- Catálogo da Harpa sem dados fictícios.
-- Cadastro inicial dos grupos/equipes definidos no projeto.
-- Exportação/importação dos dados locais.
-- PWA instalável.
-- Migração SQL inicial preparada para Supabase.
+- Central planeja.
+- Mídia opera.
+- `seara_culto_operacao` é a fonte oficial do estado operacional.
+- `seara_culto_eventos` é o barramento persistente de eventos.
+- Realtime propaga alterações.
+- `localStorage`/`seara_app_state` permanecem apenas como compatibilidade/cache do Central.
 
-## Importante
+## Supabase
 
-O backend Supabase ainda não é conectado nesta versão. O núcleo funcional usa localStorage para permitir teste real do fluxo antes da conexão com o banco.
+**Não execute nenhuma migration nova desta entrega.**
 
-A próxima integração deverá substituir a camada local pelos services Supabase sem mudar as regras de negócio ou os componentes visuais.
+A tabela `seara_culto_operacao` e as RPCs `seara_ensure_culto_operacao()` e `seara_set_culto_operacao()` são consideradas já implantadas no projeto Supabase existente.
 
-## Publicação
+O frontend utiliza somente a publishable/anon key. Nenhuma `service_role` é usada.
 
-Pode ser publicado como site estático/GitHub Pages.
+## Arquivos principais
 
-## Teste principal
+### Central
 
-1. Criar um modelo.
-2. Criar um culto e escolher o modelo.
-3. Editar a programação.
-4. Salvar.
-5. Iniciar.
-6. Abrir Modo Culto.
-7. Inserir uma oportunidade imprevista.
-8. Avançar e voltar.
-9. Encerrar.
-10. Abrir Histórico.
+- `js/seara-central-media-bridge.js` — bridge único da integração Central ↔ Core.
+- `js/app.js` — UI existente conectada ao bridge.
+- `js/config/supabase.js` — configuração Supabase existente.
+- `sw.js` — cache versionado para evitar servir os bridges antigos.
 
-Nenhum culto, música, pessoa ou hino fictício é criado automaticamente.
+Os antigos `centralMediaService.js` e `operacaoMediaService.js` foram removidos para não manter duas implementações concorrentes da integração.
 
+### Mídia
 
-## Supabase — V5
+- `seara-core-bridge.js` — bridge único da operação e eventos.
+- `app.js` — UI existente conectada ao bridge.
+- `sw.js` — cache versionado incluindo o bridge.
 
-O MVP funcional agora está conectado ao projeto Supabase informado pelo responsável.
-A chave utilizada no frontend é a **publishable key**, própria para aplicações públicas; não foi utilizada nenhuma secret/service-role key.
+Os SQLs antigos da Mídia que adicionavam `current_index`, `operacao_atual` e `operacao_estado` em `seara_cultos` não fazem parte do deploy desta versão.
 
-Antes de publicar, execute no SQL Editor do Supabase:
+## RPC operacional
 
-`supabase/migrations/001_initial_schema.sql`
+O caminho primário de alteração é:
 
-`supabase/migrations/002_app_state.sql`
+`seara_set_culto_operacao()`
 
-A migração `002_app_state.sql` cria uma ponte temporária de persistência do estado completo do MVP. A modelagem normalizada de cultos, oportunidades, músicas, Harpa e histórico já está preparada em `001_initial_schema.sql` e será ativada/refinada na próxima etapa.
+com controle por `p_versao_esperada`.
 
+Existe uma proteção de compatibilidade no bridge da Mídia: se o RPC não estiver exposto pelo PostgREST ou estiver com assinatura incompatível, o bridge usa atualização condicional por `culto_id + versao`, mantendo o mesmo optimistic concurrency control. Conflitos não são sobrescritos silenciosamente.
 
-## V6 — ajustes funcionais
+## Deploy GitHub Pages — Central
 
-- Correção do fluxo de salvamento do culto com confirmação local e tentativa explícita de sincronização com Supabase.
-- Novos tipos de oportunidade solicitados pela AD Seara.
-- Cada oportunidade pode indicar grupo/ministério, setor responsável, descrição e música solicitada.
-- Prazo padrão de 72 horas antes do culto para envio de música/programação.
-- Programação específica de grupos por culto.
-- Cadastro de novos grupos/equipes pelo Central.
-- Migration 003 preparada para a futura integração dos aplicativos independentes dos grupos.
+1. Substitua os arquivos do repositório pelos arquivos desta pasta.
+2. Faça commit.
+3. Faça push para a branch publicada pelo GitHub Pages.
+4. Aguarde o deploy.
+5. Abra o site e faça `Ctrl+Shift+R`.
+6. Se o navegador continuar exibindo código antigo, abra DevTools → Application → Service Workers → Unregister e recarregue.
+
+## Deploy GitHub Pages — Mídia
+
+1. Substitua o conteúdo do repositório pelo conteúdo de `MIDIA-SEARA-V6`.
+2. Faça commit.
+3. Faça push para a branch publicada.
+4. Aguarde o GitHub Pages.
+5. Faça `Ctrl+Shift+R`.
+6. Se necessário, remova o Service Worker antigo em DevTools → Application → Service Workers → Unregister.
+
+## Storage
+
+O código suporta anexos e mídias usando o bucket `seara-media`, mas **não cria bucket automaticamente**.
+
+Se o bucket ainda não existir no Supabase, uploads de arquivos continuarão falhando até que o Storage seja configurado. URLs externas continuam funcionando para mídias adicionadas por URL.
+
+## Teste funcional
+
+1. Central: criar um culto.
+2. Confirmar que `seara_cultos` recebeu o registro.
+3. Confirmar que a Mídia recebeu o culto sem refresh manual.
+4. Mídia: clicar `Iniciar culto`.
+5. Confirmar `seara_culto_operacao.status = em_andamento`.
+6. Confirmar `oportunidade_atual_id` preenchido.
+7. Central: abrir acompanhamento e confirmar a etapa atual.
+8. Mídia: avançar.
+9. Confirmar alteração de `oportunidade_atual_id` e incremento de `versao`.
+10. Mídia: voltar.
+11. Confirmar propagação para o Central.
+12. Mídia: encerrar.
+13. Confirmar `status = encerrado`.
+14. Confirmar eventos em `seara_culto_eventos`.
+15. Adicionar uma mídia em um dos aplicativos e confirmar que aparece no outro.
+16. Testar Comunicação nos dois sentidos.
+17. Abrir dois dispositivos e testar conflito de versão.
+
+## Divergência conhecida que precisa ser verificada no Supabase
+
+Os ZIPs fornecidos não contêm o SQL exato da migration que criou `seara_culto_operacao` e as duas RPCs. O código foi implementado contra o contrato informado: `culto_id`, `status`, `oportunidade_atual_id`, `versao`, `p_versao_esperada` e as RPCs citadas.
+
+Antes do primeiro teste de operação, confirme no Supabase a assinatura real das RPCs. O bridge exibirá o erro real se houver divergência.
