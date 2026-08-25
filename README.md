@@ -63,3 +63,14 @@ Antes de publicar, execute no SQL Editor do Supabase:
 `supabase/migrations/002_app_state.sql`
 
 A migração `002_app_state.sql` cria uma ponte temporária de persistência do estado completo do MVP. A modelagem normalizada de cultos, oportunidades, músicas, Harpa e histórico já está preparada em `001_initial_schema.sql` e será ativada/refinada na próxima etapa.
+
+
+## V6 — ajustes funcionais
+
+- Correção do fluxo de salvamento do culto com confirmação local e tentativa explícita de sincronização com Supabase.
+- Novos tipos de oportunidade solicitados pela AD Seara.
+- Cada oportunidade pode indicar grupo/ministério, setor responsável, descrição e música solicitada.
+- Prazo padrão de 72 horas antes do culto para envio de música/programação.
+- Programação específica de grupos por culto.
+- Cadastro de novos grupos/equipes pelo Central.
+- Migration 003 preparada para a futura integração dos aplicativos independentes dos grupos.

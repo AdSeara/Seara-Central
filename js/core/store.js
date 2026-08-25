@@ -1,9 +1,10 @@
 import { supabase, supabaseEnabled } from '../config/supabase.js';
 
-const KEY = 'seara-central-db-v2';
+const KEY = 'seara-central-db-v3';
 let remoteTimer = null;
 let remoteReady = false;
 let remoteSyncInFlight = false;
+let lastRemoteError = null;
 
 const DEFAULT_DB = {
   cultos: [],
@@ -65,6 +66,7 @@ export function importDB(json){
 
 export function uid(prefix='id'){ return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2,8)}`; }
 export function nowISO(){ return new Date().toISOString(); }
+export function getLastRemoteError(){ return lastRemoteError; }
 
 export async function initRemote(){
   if (!supabaseEnabled) return { enabled:false, source:'local' };
@@ -76,15 +78,17 @@ export async function initRemote(){
     .maybeSingle();
 
   if (error) {
-    console.warn('SEARA CENTRAL: não foi possível carregar o estado remoto.', error);
+    lastRemoteError = error;
     remoteReady = true;
+    console.warn('SEARA CENTRAL: não foi possível carregar o estado remoto.', error);
     return { enabled:true, source:'local', error };
   }
 
-  if (data?.state) {
+  if (data?.state && Object.keys(data.state).length) {
     const remoteDB = { ...clone(DEFAULT_DB), ...data.state };
     saveDB(remoteDB, false);
     remoteReady = true;
+    lastRemoteError = null;
     return { enabled:true, source:'remote' };
   }
 
@@ -93,7 +97,7 @@ export async function initRemote(){
     .from('seara_app_state')
     .upsert({ id:1, state:localDB, updated_at:new Date().toISOString() });
 
-  if (insertError) console.warn('SEARA CENTRAL: não foi possível criar o estado remoto.', insertError);
+  lastRemoteError = insertError || null;
   remoteReady = true;
   return { enabled:true, source:'local-seeded', error:insertError || null };
 }
@@ -101,17 +105,28 @@ export async function initRemote(){
 function queueRemoteSync(db){
   if (!supabaseEnabled || !remoteReady) return;
   clearTimeout(remoteTimer);
-  remoteTimer = setTimeout(() => syncRemote(db), 350);
+  remoteTimer = setTimeout(() => syncRemote(db), 250);
+}
+
+export async function syncNow(){
+  if (!supabaseEnabled) return { ok:false, error:new Error('Supabase não configurado.') };
+  if (!remoteReady) await initRemote();
+  return syncRemote(loadDB());
 }
 
 async function syncRemote(db){
-  if (remoteSyncInFlight) return;
+  if (remoteSyncInFlight) return { ok:true, queued:true };
   remoteSyncInFlight = true;
   try {
     const { error } = await supabase
       .from('seara_app_state')
       .upsert({ id:1, state:db, updated_at:new Date().toISOString() });
-    if (error) console.warn('SEARA CENTRAL: falha ao sincronizar dados.', error);
+    lastRemoteError = error || null;
+    if (error) {
+      console.warn('SEARA CENTRAL: falha ao sincronizar dados.', error);
+      return { ok:false, error };
+    }
+    return { ok:true };
   } finally {
     remoteSyncInFlight = false;
   }
