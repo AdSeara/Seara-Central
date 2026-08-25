@@ -1,15 +1,51 @@
-# SEARA CENTRAL — V3 Design
+# SEARA CENTRAL — V4 Núcleo Funcional
 
-Fundação visual do SEARA CENTRAL em HTML + CSS + JavaScript.
+Aplicação PWA em HTML + CSS + JavaScript modular.
 
-## Identidade visual
-- Modo **Claro** é o padrão de fábrica.
-- Modo **Escuro** é opcional e preserva a mesma linguagem visual e hierarquia do modo claro.
-- Cores institucionais: branco, grafite/preto, dourado, azul e vermelho/bordô como detalhes funcionais.
-- A logo institucional da Assembleia de Deus Seara é usada como referência principal.
+## O que esta versão já faz
 
-## Tema
-O usuário pode alternar entre Claro e Escuro pelo botão no cabeçalho. A escolha fica salva no dispositivo.
+- Modo claro como padrão de fábrica.
+- Modo escuro preservando o mesmo design.
+- Criação de cultos.
+- Edição de cultos.
+- Criação e reutilização de modelos de liturgia.
+- Cópia do modelo para o culto sem alterar o original.
+- Inclusão, edição e remoção de oportunidades no planejamento.
+- Início do culto.
+- Modo Culto com AGORA / PRÓXIMO / DEPOIS.
+- Avançar e voltar durante a operação.
+- Inserção de oportunidade imprevista durante o culto.
+- Validação de hino da Harpa quando o catálogo local já possuir o número.
+- Encerramento do culto.
+- Histórico operacional do culto encerrado.
+- Biblioteca musical sem dados fictícios.
+- Catálogo da Harpa sem dados fictícios.
+- Cadastro inicial dos grupos/equipes definidos no projeto.
+- Exportação/importação dos dados locais.
+- PWA instalável.
+- Migração SQL inicial preparada para Supabase.
 
 ## Importante
-Esta versão ainda é uma fundação visual. Não contém login, banco de produção ou módulos funcionais do MVP.
+
+O backend Supabase ainda não é conectado nesta versão. O núcleo funcional usa localStorage para permitir teste real do fluxo antes da conexão com o banco.
+
+A próxima integração deverá substituir a camada local pelos services Supabase sem mudar as regras de negócio ou os componentes visuais.
+
+## Publicação
+
+Pode ser publicado como site estático/GitHub Pages.
+
+## Teste principal
+
+1. Criar um modelo.
+2. Criar um culto e escolher o modelo.
+3. Editar a programação.
+4. Salvar.
+5. Iniciar.
+6. Abrir Modo Culto.
+7. Inserir uma oportunidade imprevista.
+8. Avançar e voltar.
+9. Encerrar.
+10. Abrir Histórico.
+
+Nenhum culto, música, pessoa ou hino fictício é criado automaticamente.

@@ -1,87 +1,89 @@
 import { $, $$ } from './core/utils.js';
-import { getRoute, navigate, titleFor } from './core/router.js';
+import { getRoute, titleFor } from './core/router.js';
+import { loadDB, saveDB, exportDB, importDB, resetDB, uid } from './core/store.js';
+import { listarCultos, buscarCulto, criarCulto, atualizarCulto, removerCulto, iniciarCulto, advanceCulto, backCulto, addOportunidade, updateOportunidade, cancelOportunidade } from './services/cultosService.js';
+import { listarModelos, criarModelo, atualizarModelo, removerModelo } from './services/modelosService.js';
+import { listarMusicas, criarMusica, removerMusica } from './services/musicasService.js';
+import { listarHarpa, cadastrarHino, buscarHino } from './services/harpaService.js';
+import { listarGrupos } from './services/gruposService.js';
+import { listarHistorico, registrarEncerramento } from './services/historicoService.js';
 
-const sidebar = $('#sidebar');
-const overlay = $('#overlay');
-const pageTitle = $('#pageTitle');
-const toast = $('#toast');
-const installButton = $('#installButton');
-let deferredInstallPrompt = null;
-let toastTimer;
+const app=$('#app'), sidebar=$('#sidebar'), overlay=$('#overlay'), pageTitle=$('#pageTitle'), toast=$('#toast'), modalRoot=$('#modalRoot'), installButton=$('#installButton'), themeButton=$('#themeButton'), themeColorMeta=$('#themeColorMeta');
+let deferredInstallPrompt=null, toastTimer=null;
+const OP_TYPES=['Oração inicial','Harpa Cristã','Leitura oficial','Grupo de Louvor','Banda AD Seara','UMADESE','JADS','Seara Kids','Círculo de Oração','Apresentação de visitantes','Avisos','Pregação','Convite','Oração final','Santa Ceia','Testemunho','Participação especial'];
+const CULT_TYPES=['Escola Bíblica','Culto de Ensino','Oração da JADS','Culto de Círculo de Oração','Culto de Adoração','Santa Ceia','Culto do PAI','Culto da JADS','Culto da UMADESE','Culto Seara Kids','Culto de Mini Vigília','Outro'];
 
-const themeButton = $('#themeButton');
-const themeColorMeta = $('#themeColorMeta');
+function esc(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+function fmtDate(v){if(!v)return 'Sem data'; const d=new Date(v); return d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}
+function fmtDay(v){if(!v)return '';return new Date(v).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});}
+function showToast(message){toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2800);}
+function closeMenu(){sidebar.classList.remove('open');overlay.classList.remove('show');}
+function applyTheme(theme){const safe=theme==='dark'?'dark':'light';document.documentElement.dataset.theme=safe;localStorage.setItem('seara-central-theme',safe);themeButton.textContent=safe==='dark'?'☀':'☾';themeButton.title=safe==='dark'?'Modo claro':'Modo escuro';themeColorMeta.content=safe==='dark'?'#0d0e10':'#ffffff';}
+applyTheme(localStorage.getItem('seara-central-theme')||'light');
+themeButton.onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+$('#menuButton').onclick=()=>{sidebar.classList.add('open');overlay.classList.add('show')}; overlay.onclick=closeMenu;
 
-function applyTheme(theme) {
-  const safeTheme = theme === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = safeTheme;
-  localStorage.setItem('seara-central-theme', safeTheme);
-  themeButton.textContent = safeTheme === 'dark' ? '☀' : '☾';
-  themeButton.setAttribute('aria-label', safeTheme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro');
-  themeButton.title = safeTheme === 'dark' ? 'Modo claro' : 'Modo escuro';
-  themeColorMeta.setAttribute('content', safeTheme === 'dark' ? '#101113' : '#ffffff');
+function navigate(route){location.hash=route;closeMenu();}
+function statusBadge(status){const labels={planejamento:'Planejamento',preparacao:'Em preparação',pronto:'Pronto',em_andamento:'Em andamento',encerrado:'Encerrado',aguardando:'Aguardando',concluida:'Concluída',cancelada:'Cancelada'};return `<span class="status status-${status}">${labels[status]||status}</span>`;}
+function empty(title,text,button='',action=''){return `<div class="empty-card functional-empty"><div class="empty-icon">◷</div><div class="empty-copy"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>${button?`<button class="secondary-button" data-action="${action}">${esc(button)}</button>`:''}</div>`;}
+function modal(title,body,buttons='<button class="secondary-button" data-close-modal>Cancelar</button>'){modalRoot.innerHTML=`<div class="modal-backdrop" data-close-modal><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" onclick="event.stopPropagation()"><div class="modal-head"><div><span class="eyebrow">SEARA CENTRAL</span><h2>${esc(title)}</h2></div><button class="icon-button" data-close-modal>×</button></div><div class="modal-body">${body}</div><div class="modal-actions">${buttons}</div></div></div>`;$$('[data-close-modal]').forEach(b=>b.onclick=closeModal);}
+function closeModal(){modalRoot.innerHTML='';}
+function field(label,name,value='',type='text',extra=''){return `<label class="field"><span>${esc(label)}</span><input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;}
+function selectField(label,name,options,value=''){return `<label class="field"><span>${esc(label)}</span><select name="${name}">${options.map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></label>`;}
+function opEditor(op={},i=0){return `<div class="op-editor" data-op-row data-id="${esc(op.id||'')}"><div class="op-order">${i+1}</div><div class="op-fields"><input name="op-title" value="${esc(op.titulo||'')}" placeholder="Nome da oportunidade"><select name="op-type"><option value="">Tipo</option>${OP_TYPES.map(t=>`<option ${t===(op.tipo||'')?'selected':''}>${esc(t)}</option>`).join('')}</select>${op.tipo==='Harpa Cristã'?`<input name="op-number" inputmode="numeric" value="${esc(op.numero||'')}" placeholder="Nº">`:''}</div><div class="op-controls"><button class="icon-button" type="button" data-move-up title="Subir">↑</button><button class="icon-button" type="button" data-move-down title="Descer">↓</button><button class="icon-button danger-text" type="button" data-remove-op title="Remover">×</button></div></div>`;}
+function wireOpList(list){if(!list)return;const refresh=()=>{[...list.children].forEach((row,i)=>row.querySelector('.op-order').textContent=i+1);};list.onclick=e=>{const row=e.target.closest('[data-op-row]');if(!row)return;if(e.target.closest('[data-remove-op]')){row.remove();refresh();}else if(e.target.closest('[data-move-up]')&&row.previousElementSibling){list.insertBefore(row,row.previousElementSibling);refresh();}else if(e.target.closest('[data-move-down]')&&row.nextElementSibling){list.insertBefore(row.nextElementSibling,row);refresh();}};refresh();}
+
+function central(){const cultos=listarCultos();const now=Date.now();const ongoing=cultos.find(c=>c.status==='em_andamento');const upcoming=cultos.filter(c=>c.status!=='encerrado'&&new Date(c.dataInicio).getTime()>=now).slice(0,4);return `<div class="hero-card"><div class="hero-glow"></div><div class="hero-content"><span class="eyebrow">CENTRAL DE OPERAÇÕES</span><h1>SEARA <em>CENTRAL</em></h1><p>Planeje, prepare e opere os cultos da Assembleia de Deus Seara em um único lugar.</p><div class="hero-actions"><button class="primary-button" data-action="novo-culto">＋ Criar culto</button><button class="secondary-button" data-action="modelos">Ver modelos</button></div></div><div class="hero-brand"><img src="assets/branding/logo-seara-oficial.jpg" alt="Assembleia de Deus Seara — Uma Igreja com Propósito"></div></div>
+${ongoing?`<div class="live-card"><div><span class="eyebrow">CULTO EM ANDAMENTO</span><h2>${esc(ongoing.titulo)}</h2><p>${esc(ongoing.tipo)} · ${fmtDate(ongoing.dataInicio)}</p></div><button class="primary-button" data-action="operar" data-id="${ongoing.id}">Abrir Modo Culto →</button></div>`:''}
+<div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2>Próximos cultos</h2></div><button class="text-button" data-action="cultos">Ver todos</button></div>
+${upcoming.length?`<div class="list-grid">${upcoming.map(c=>cultoCard(c)).join('')}</div>`:empty('Nenhum culto cadastrado','Crie o primeiro culto para começar o fluxo de planejamento.','Criar primeiro culto','novo-culto')}
+<div class="module-grid"><button class="module-card" data-action="cultos"><span class="module-icon gold">◷</span><span><strong>Cultos</strong><small>Planejar e acompanhar</small></span><b>›</b></button><button class="module-card" data-action="modelos"><span class="module-icon burgundy">☷</span><span><strong>Liturgias</strong><small>Modelos e sequências</small></span><b>›</b></button><button class="module-card" data-action="musica"><span class="module-icon blue">♫</span><span><strong>Música</strong><small>Biblioteca e repertório</small></span><b>›</b></button><button class="module-card" data-action="historico"><span class="module-icon dark">◫</span><span><strong>Histórico</strong><small>O que realmente aconteceu</small></span><b>›</b></button></div>
+<div class="principle-card"><div class="principle-mark">✦</div><div><span class="eyebrow">PRINCÍPIO DO SISTEMA</span><h3>O sistema se adapta à igreja.</h3><p>A programação pode ser criada, alterada e operada conforme a realidade da AD Seara.</p></div></div>`;}
+function cultoCard(c){return `<article class="data-card"><div class="card-top"><span class="date-chip">${new Date(c.dataInicio).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</span><div>${statusBadge(c.status)}</div></div><h3>${esc(c.titulo)}</h3><p>${esc(c.tipo)} · ${fmtDate(c.dataInicio)}</p><div class="card-actions">${c.status==='em_andamento'?`<button class="primary-button small" data-action="operar" data-id="${c.id}">Operar</button>`:`<button class="secondary-button small" data-action="editar-culto" data-id="${c.id}">Editar</button>`}${c.status!=='encerrado'?`<button class="text-button" data-action="iniciar" data-id="${c.id}">Iniciar</button>`:''}</div></article>`;}
+
+function cultos(){const items=listarCultos();return `<div class="page-header"><div><span class="eyebrow">PLANEJAMENTO</span><h1>Cultos</h1><p>Crie, edite e prepare cada culto sem alterar os modelos originais.</p></div><button class="primary-button" data-action="novo-culto">＋ Criar culto</button></div>${items.length?`<div class="list-grid two">${items.map(c=>cultoCard(c)).join('')}</div>`:empty('Nenhum culto cadastrado','O cadastro de cultos começa aqui.','Criar culto','novo-culto')}`;}
+function modelos(){const items=listarModelos();return `<div class="page-header"><div><span class="eyebrow">LITURGIAS</span><h1>Modelos de Liturgia</h1><p>Modelos são bases reutilizáveis. Alterar um culto nunca altera seu modelo.</p></div><button class="primary-button" data-action="novo-modelo">＋ Novo modelo</button></div>${items.length?`<div class="list-grid two">${items.map(m=>`<article class="data-card"><div class="card-top"><span class="tag">MODELO</span><span>${m.oportunidades?.length||0} etapas</span></div><h3>${esc(m.nome)}</h3><ol class="mini-list">${(m.oportunidades||[]).slice(0,5).map(o=>`<li>${esc(o.titulo||o.tipo)}</li>`).join('')}</ol><div class="card-actions"><button class="secondary-button small" data-action="editar-modelo" data-id="${m.id}">Editar</button><button class="text-button danger-text" data-action="remover-modelo" data-id="${m.id}">Excluir</button></div></article>`).join('')}</div>`:empty('Nenhum modelo cadastrado','Crie um modelo quando quiser reutilizar uma sequência de culto.','Criar modelo','novo-modelo')}`;}
+function musica(){const items=listarMusicas();return `<div class="page-header"><div><span class="eyebrow">BIBLIOTECA</span><h1>Biblioteca Musical</h1><p>Cadastre músicas uma vez e reutilize em vários cultos.</p></div><button class="primary-button" data-action="nova-musica">＋ Nova música</button></div>${items.length?`<div class="list-grid two">${items.map(m=>`<article class="data-card"><div class="card-top"><span class="tag">MÚSICA</span>${m.tom?`<span>Tom ${esc(m.tom)}</span>`:''}</div><h3>${esc(m.nome)}</h3><p>${esc(m.interprete||'Intérprete não cadastrado')}</p><div class="link-row">${m.youtube?`<a href="${esc(m.youtube)}" target="_blank" rel="noopener">YouTube</a>`:''}${m.cifra?`<a href="${esc(m.cifra)}" target="_blank" rel="noopener">Cifra Club</a>`:''}${m.playback?`<span>Playback cadastrado</span>`:''}</div><div class="card-actions"><button class="text-button danger-text" data-action="remover-musica" data-id="${m.id}">Excluir</button></div></article>`).join('')}</div>`:empty('Biblioteca musical vazia','Nenhuma música foi cadastrada. Não criamos dados fictícios.','Cadastrar música','nova-musica')}`;}
+function harpa(){const items=listarHarpa();return `<div class="page-header"><div><span class="eyebrow">CATÁLOGO</span><h1>Harpa Cristã</h1><p>O hino é cadastrado uma única vez e pode ser chamado pelo número durante um culto.</p></div><button class="primary-button" data-action="novo-hino">＋ Cadastrar hino</button></div>${items.length?`<div class="table-card"><table><thead><tr><th>Nº</th><th>Hino</th><th>Tom</th></tr></thead><tbody>${items.sort((a,b)=>Number(a.numero)-Number(b.numero)).map(h=>`<tr><td><strong>${esc(h.numero)}</strong></td><td>${esc(h.nome)}</td><td>${esc(h.tom||'Não informado')}</td></tr>`).join('')}</tbody></table></div>`:empty('Catálogo da Harpa vazio','Nenhum hino foi cadastrado ainda. O sistema não inventará o catálogo.')}`;}
+function grupos(){const items=listarGrupos();return `<div class="page-header"><div><span class="eyebrow">ECOSSISTEMA SEARA</span><h1>Ministérios e Grupos</h1><p>Cadastro inicial conforme os grupos e equipes definidos para o projeto.</p></div></div><div class="list-grid three">${items.map(g=>`<article class="data-card compact"><div class="group-mark">${g.tipo==='equipe'?'E':'G'}</div><div><h3>${esc(g.nome)}</h3><p>${g.tipo==='equipe'?'Equipe':'Grupo'}</p></div></article>`).join('')}</div>`;}
+function historico(){const items=listarHistorico();return `<div class="page-header"><div><span class="eyebrow">MEMÓRIA OPERACIONAL</span><h1>Histórico</h1><p>O histórico registra a sequência efetivamente realizada, incluindo inserções e alterações durante o culto.</p></div></div>${items.length?`<div class="list-grid two">${items.map(h=>`<article class="data-card"><div class="card-top"><span class="tag">ENCERRADO</span><span>${fmtDate(h.endedAt)}</span></div><h3>${esc(h.titulo)}</h3><p>${esc(h.tipo)} · ${fmtDay(h.dataInicio)}</p><ol class="mini-list">${(h.oportunidades||[]).map(o=>`<li>${esc(o.titulo||o.tipo)} ${statusBadge(o.status)}</li>`).join('')}</ol></article>`).join('')}</div>`:empty('Nenhum culto encerrado','Quando um culto for encerrado, seu retrato operacional ficará disponível aqui.')}`;}
+function configuracoes(){return `<div class="page-header"><div><span class="eyebrow">SISTEMA</span><h1>Configurações</h1><p>Preferências locais e manutenção do ambiente do aplicativo.</p></div></div><div class="settings-grid"><article class="settings-card"><h3>Aparência</h3><p>O modo claro é o padrão de fábrica. A escolha fica salva neste dispositivo.</p><button class="secondary-button" data-action="toggle-theme">Alternar modo ${document.documentElement.dataset.theme==='dark'?'claro':'escuro'}</button></article><article class="settings-card"><h3>Dados locais</h3><p>Esta etapa utiliza armazenamento local para permitir testes completos antes da conexão ao Supabase.</p><div class="button-row"><button class="secondary-button" data-action="exportar">Exportar dados</button><button class="secondary-button" data-action="importar">Importar dados</button></div></article><article class="settings-card warning"><h3>Zona de manutenção</h3><p>Apagar os dados locais remove cultos, modelos, músicas, hinos e histórico deste dispositivo.</p><button class="secondary-button danger" data-action="resetar">Restaurar dados vazios</button></article></div>`;}
+
+function render(){const route=getRoute();pageTitle.textContent=titleFor(route);$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.route===route));const pages={central,cultos,modelos,musica,harpa,grupos,historico,configuracoes};app.innerHTML=(pages[route]||central)();bindActions();}
+function bindActions(){
+  $$('[data-action]').forEach(el=>el.onclick=()=>handleAction(el.dataset.action,el.dataset.id));
+  $$('[data-route]').forEach(el=>el.onclick=e=>{e.preventDefault();navigate(el.dataset.route)});
 }
-
-const savedTheme = localStorage.getItem('seara-central-theme');
-applyTheme(savedTheme || 'light');
-themeButton.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+function handleAction(action,id){
+  if(action==='novo-culto') return openCultoModal();
+  if(action==='editar-culto') return openCultoModal(id);
+  if(action==='iniciar') return start(id);
+  if(action==='operar') return openOperation(id);
+  if(action==='modelos') return navigate('modelos');
+  if(action==='cultos') return navigate('cultos');
+  if(action==='musica') return navigate('musica');
+  if(action==='historico') return navigate('historico');
+  if(action==='novo-modelo') return openModeloModal();
+  if(action==='editar-modelo') return openModeloModal(id);
+  if(action==='remover-modelo'){if(confirm('Excluir este modelo?')){removerModelo(id);render();showToast('Modelo excluído.');}return;}
+  if(action==='nova-musica') return openMusicaModal();
+  if(action==='remover-musica'){if(confirm('Excluir esta música da biblioteca?')){removerMusica(id);render();showToast('Música excluída.');}return;}
+  if(action==='novo-hino') return openHarpaModal();
+  if(action==='toggle-theme'){applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');render();return;}
+  if(action==='exportar'){downloadText('seara-central-dados.json',exportDB(),'application/json');return;}
+  if(action==='importar'){openImportModal();return;}
+  if(action==='resetar'){if(confirm('Restaurar o ambiente vazio? Esta ação remove os dados locais.')){resetDB();render();showToast('Dados locais restaurados.');}return;}
 }
+function start(id){const c=buscarCulto(id);if(!c)return;if(!(c.oportunidades||[]).length){showToast('Adicione pelo menos uma oportunidade antes de iniciar.');return;}iniciarCulto(id);render();openOperation(id);}
+function openCultoModal(id){const c=id?buscarCulto(id):null;const models=listarModelos();const ops=c?.oportunidades||[];const body=`<form id="cultoForm" class="form-grid">${field('Nome do culto','titulo',c?.titulo||'')}${selectField('Tipo de culto','tipo',CULT_TYPES.map(x=>({value:x,label:x})),c?.tipo||CULT_TYPES[0])}${field('Data e horário','dataInicio',c?.dataInicio?new Date(c.dataInicio).toISOString().slice(0,16):'', 'datetime-local')}${field('Local (opcional)','local',c?.local||'')}${selectField('Modelo de liturgia','modeloId',[{value:'',label:'Sem modelo — criar manualmente'},...models.map(m=>({value:m.id,label:m.nome}))],c?.modeloId||'')}<div class="full-width"><div class="subhead"><h3>Programação</h3><button type="button" class="text-button" id="addOp">＋ Adicionar oportunidade</button></div><div id="opList">${ops.map((o,i)=>opEditor(o,i)).join('')}</div><p class="helper">A ordem é editável. O modelo é apenas uma base e não será alterado.</p></div></form>`;modal(id?'Editar culto':'Criar culto',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveCulto">Salvar culto</button>`);const form=$('#cultoForm');const list=$('#opList');wireOpList(list);$('#addOp').onclick=()=>{list.insertAdjacentHTML('beforeend',opEditor({},list.children.length));};form.modeloId.onchange=()=>{if(!form.modeloId.value)return;const m=listarModelos().find(x=>x.id===form.modeloId.value);if(m){list.innerHTML=(m.oportunidades||[]).map((o,i)=>opEditor({...o,id:'',status:'aguardando'},i)).join('');showToast('Estrutura do modelo copiada para este culto.');}};$('#saveCulto').onclick=()=>{const data=new FormData(form);const oportunidades=[...list.querySelectorAll('[data-op-row]')].map((row,i)=>({id:row.dataset.id||uid('op'),titulo:row.querySelector('[name="op-title"]').value.trim(),tipo:row.querySelector('[name="op-type"]').value||row.querySelector('[name="op-title"]').value.trim(),numero:row.querySelector('[name="op-number"]')?.value||'',status:c?.oportunidades?.[i]?.status||'aguardando'})).filter(o=>o.titulo||o.tipo);if(!data.get('titulo')||!data.get('dataInicio')){showToast('Informe nome e data do culto.');return;}const payload={titulo:data.get('titulo'),tipo:data.get('tipo'),dataInicio:new Date(data.get('dataInicio')).toISOString(),local:data.get('local'),modeloId:data.get('modeloId'),oportunidades};if(id){atualizarCulto(id,payload);showToast('Culto atualizado.');}else{criarCulto(payload);showToast('Culto criado.');}closeModal();render();};}
+function openModeloModal(id){const m=id?listarModelos().find(x=>x.id===id):null;const body=`<form id="modeloForm" class="form-grid"><div class="full-width">${field('Nome do modelo','nome',m?.nome||'')}</div><div class="full-width"><div class="subhead"><h3>Estrutura base</h3><button type="button" class="text-button" id="addModelOp">＋ Adicionar</button></div><div id="modelOps">${(m?.oportunidades||[]).map((o,i)=>opEditor(o,i)).join('')}</div></div></form>`;modal(id?'Editar modelo':'Novo modelo',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveModel">Salvar modelo</button>`);const list=$('#modelOps');wireOpList(list);$('#addModelOp').onclick=()=>list.insertAdjacentHTML('beforeend',opEditor({},list.children.length));$('#saveModel').onclick=()=>{const name=$('#modeloForm').nome.value.trim();const oportunidades=[...list.querySelectorAll('[data-op-row]')].map(row=>({id:uid('op'),titulo:row.querySelector('[name="op-title"]').value.trim(),tipo:row.querySelector('[name="op-type"]').value||row.querySelector('[name="op-title"]').value.trim()})).filter(o=>o.titulo||o.tipo);if(!name){showToast('Informe o nome do modelo.');return;}if(id)atualizarModelo(id,{nome:name,oportunidades});else criarModelo({nome:name,oportunidades});closeModal();render();showToast('Modelo salvo.');};}
+function openMusicaModal(){const body=`<form id="musicForm" class="form-grid">${field('Nome da música','nome')}${field('Cantor / intérprete','interprete')}${field('Tom','tom')}${field('YouTube','youtube','', 'url')}${field('Cifra Club','cifra','', 'url')}${field('Playback (URL/identificador)','playback')}${field('Letra','letra','', 'text')}<p class="helper full-width">Somente cadastre informações reais. O sistema não inventa letra, tom, links ou playback.</p></form>`;modal('Nova música',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveMusic">Salvar música</button>`);$('#saveMusic').onclick=()=>{const d=Object.fromEntries(new FormData($('#musicForm')));if(!d.nome){showToast('Informe o nome da música.');return;}criarMusica(d);closeModal();render();showToast('Música cadastrada.');};}
+function openHarpaModal(){const body=`<form id="harpaForm" class="form-grid">${field('Número','numero','','number','min="1"')}${field('Nome do hino','nome')}${field('Tom','tom')}<p class="helper full-width">O catálogo será construído com dados reais. Não preencha números ou títulos por suposição.</p></form>`;modal('Cadastrar hino da Harpa',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveHarpa">Salvar hino</button>`);$('#saveHarpa').onclick=()=>{const d=Object.fromEntries(new FormData($('#harpaForm')));if(!d.numero||!d.nome){showToast('Número e nome são obrigatórios.');return;}if(buscarHino(d.numero)){showToast('Esse número já está cadastrado.');return;}cadastrarHino(d);closeModal();render();showToast('Hino cadastrado.');};}
+function openImportModal(){modal('Importar dados',`<div class="import-box"><p>Selecione um arquivo JSON exportado pelo Seara Central.</p><input type="file" id="importFile" accept="application/json"></div>`,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="doImport">Importar</button>`);$('#doImport').onclick=async()=>{const f=$('#importFile').files[0];if(!f){showToast('Selecione um arquivo.');return;}try{importDB(await f.text());closeModal();render();showToast('Dados importados.');}catch{showToast('Arquivo inválido.');}};}
+function openOperation(id){const c=buscarCulto(id);if(!c)return;const ops=c.oportunidades||[];const idx=Number.isInteger(c.currentIndex)?c.currentIndex:0;const current=ops[idx];const next=ops.slice(idx+1).filter(o=>o.status!=='cancelada').slice(0,4);const body=`<div class="operation-head"><div><span class="eyebrow">MODO CULTO · ${esc(c.tipo)}</span><h1>${esc(c.titulo)}</h1><p>${fmtDate(c.dataInicio)}</p></div>${statusBadge(c.status)}</div><div class="now-grid"><section class="now-card primary-now"><span>AGORA</span><h2>${current?esc(current.titulo||current.tipo):'Nenhuma oportunidade'}</h2><p>${current?esc(current.tipo):'A programação chegou ao fim.'}</p></section><section class="now-card"><span>PRÓXIMO</span><h3>${next[0]?esc(next[0].titulo||next[0].tipo):'—'}</h3></section><section class="now-card"><span>DEPOIS</span><ol>${next.slice(1,4).map(o=>`<li>${esc(o.titulo||o.tipo)}</li>`).join('')||'<li>—</li>'}</ol></section></div><div class="operation-actions"><button class="secondary-button" id="opBack">← Voltar</button><button class="primary-button" id="opAdvance">Avançar →</button><button class="secondary-button" id="opInsert">＋ Inserir oportunidade</button><button class="secondary-button" id="opEdit">Editar programação</button><button class="secondary-button danger" id="opEnd">Encerrar culto</button></div><div class="operation-list"><div class="subhead"><h3>Sequência atual</h3><span>${ops.length} oportunidades</span></div>${ops.map((o,i)=>`<div class="timeline-row ${i===idx?'current':''} ${o.status==='cancelada'?'cancelled':''}"><span>${i+1}</span><div><strong>${esc(o.titulo||o.tipo)}</strong><small>${esc(o.tipo||'')} ${o.numero?`· nº ${esc(o.numero)}`:''}</small></div><div class="timeline-actions">${statusBadge(o.status)} ${o.status!=='concluida'&&o.status!=='cancelada'?`<button class="text-button danger-text" data-cancel-op="${o.id}">Cancelar</button>`:''}</div></div>`).join('')}</div>`;modalRoot.innerHTML=`<div class="modal-backdrop operation-modal"><div class="modal modal-xl" role="dialog" aria-modal="true"><div class="modal-head"><div><span class="eyebrow">OPERAÇÃO</span><h2>Modo Culto</h2></div><button class="icon-button" id="closeOperation">×</button></div><div class="modal-body">${body}</div></div></div>`;$('#closeOperation').onclick=closeModal;$$('[data-cancel-op]').forEach(btn=>btn.onclick=()=>{cancelOportunidade(id,btn.dataset.cancelOp);openOperation(id);});$('#opBack').onclick=()=>{backCulto(id);openOperation(id);};$('#opAdvance').onclick=()=>{advanceCulto(id);const updated=buscarCulto(id);if(updated.status==='encerrado'){registrarEncerramento(updated);showToast('Culto concluído e enviado ao histórico.');closeModal();render();}else openOperation(id);};$('#opInsert').onclick=()=>openInsertModal(id);$('#opEdit').onclick=()=>{closeModal();openCultoModal(id);};$('#opEnd').onclick=()=>{const updated=atualizarCulto(id,{status:'encerrado',endedAt:new Date().toISOString()});registrarEncerramento(updated);closeModal();render();showToast('Culto encerrado. Histórico atualizado.');};}
+function openInsertModal(id){const body=`<form id="insertForm" class="form-grid">${selectField('Tipo','tipo',OP_TYPES.map(x=>({value:x,label:x})),OP_TYPES[0])}${field('Título / identificação','titulo')}${field('Número da Harpa (se aplicável)','numero','','number','min="1"')}<p class="helper full-width">A oportunidade será inserida imediatamente após a oportunidade atual.</p></form>`;modal('Inserir oportunidade',body,`<button class="secondary-button" data-close-modal>Cancelar</button><button class="primary-button" id="saveInsert">Adicionar à sequência</button>`);$('#saveInsert').onclick=()=>{const d=Object.fromEntries(new FormData($('#insertForm')));if(d.tipo==='Harpa Cristã'&&d.numero&&!buscarHino(d.numero)){showToast('Esse hino não está cadastrado na Harpa.');return;}addOportunidade(id,{tipo:d.tipo,titulo:d.titulo||d.tipo,numero:d.numero||''},true);closeModal();openOperation(id);};}
+function downloadText(name,text,type){const blob=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
 
-function closeMenu() {
-  sidebar.classList.remove('open');
-  overlay.classList.remove('show');
-}
-
-function openMenu() {
-  sidebar.classList.add('open');
-  overlay.classList.add('show');
-}
-
-function renderRoute() {
-  const route = getRoute();
-  pageTitle.textContent = titleFor(route);
-  $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.route === route));
-  if (route !== 'central') {
-    showToast(`${titleFor(route)} será construído na próxima etapa.`);
-    navigate('central');
-    return;
-  }
-}
-
-$('#menuButton').addEventListener('click', openMenu);
-overlay.addEventListener('click', closeMenu);
-window.addEventListener('hashchange', renderRoute);
-
-$$('[data-route-button]').forEach(button => button.addEventListener('click', () => {
-  const route = button.dataset.routeButton;
-  if (route === 'central') return;
-  showToast(`${titleFor(route)} será construído na próxima etapa.`);
-}));
-
-$('#newCultoButton').addEventListener('click', () => showToast('Criador de culto será implementado na etapa de Cultos.'));
-$('#emptyCreateButton').addEventListener('click', () => showToast('Primeiro precisamos ativar o módulo de Cultos.'));
-
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  installButton.hidden = false;
-});
-installButton.addEventListener('click', async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  installButton.hidden = true;
-});
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
-
-renderRoute();
+window.addEventListener('hashchange',render);render();
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;installButton.hidden=false;});installButton.onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
